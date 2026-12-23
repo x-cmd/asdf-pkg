@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# asdf 协议：列出所有可用版本（stdout，空格或换行分隔均可）。
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=_common.sh
+source "${SCRIPT_DIR}/_common.sh"
+
+TMP_JSON="$(mktemp)"
+trap 'rm -f "$TMP_JSON"' EXIT
+
+fetch_metadata "$TMP_JSON"
+
+VERSIONS="$(parse_versions "$TMP_JSON")"
+[ -n "$VERSIONS" ] || log_err "no versions found for '${PKG_NAME}'"
+
+printf "%s\n" "$VERSIONS"

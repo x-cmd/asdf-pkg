@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# asdf 协议：把下载好的产物装进 $ASDF_INSTALL_PATH。
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=_common.sh
+source "${SCRIPT_DIR}/_common.sh"
+
+DOWNLOAD_PATH="${ASDF_DOWNLOAD_PATH:?ASDF_DOWNLOAD_PATH is required}"
+INSTALL_PATH="${ASDF_INSTALL_PATH:?ASDF_INSTALL_PATH is required}"
+
+[ -f "${DOWNLOAD_PATH}/.archive_name" ] || log_err "download metadata missing (run download step first)"
+
+ARCHIVE_NAME="$(cat "${DOWNLOAD_PATH}/.archive_name")"
+ARCHIVE_FILE="${DOWNLOAD_PATH}/${ARCHIVE_NAME}"
+BIN_DIR="${INSTALL_PATH}/bin"
+mkdir -p "$BIN_DIR"
+
+EXTRACT_DIR="$(mktemp -d)"
+trap 'rm -rf "$EXTRACT_DIR"' EXIT
+
+log_info "extract ${ARCHIVE_NAME}"
+case "$ARCHIVE_NAME" in
+    *.tar.gz|*.tgz)  tar -xzf "$ARCHIVE_FILE" -C "$EXTRACT_DIR" ;;
+    *.tar.xz)         tar -xJf "$ARCHIVE_FILE" -C "$EXTRACT_DIR" ;;
+    *.tar.bz2)        tar -xjf "$ARCHIVE_FILE" -C "$EXTRACT_DIR" ;;
+    *.zip)
+        command -v unzip >/dev/null 2>&1 || log_err "unzip required for ${ARCHIVE_NAME}"
+        unzip -q "$ARCHIVE_FILE" -d "$EXTRACT_DIR" ;;
+    *)
+        # 裸二进制：直接改名装上
+        cp "$ARCHIVE_FILE" "${BIN_DIR}/${PKG_NAME}"
+        chmod +x "${BIN_DIR}/${PKG_NAME}"
+        exit 0 ;;
+esac
+
+# 布局适配：a) 根下有 bin/  b) 只有一层顶层目录  c) 扁平
+if [ -d "$EXTRACT_DIR/bin" ]; then
+    cp -R "$EXTRACT_DIR/bin/"* "$BIN_DIR/"
+elif [ "$(find "$EXTRACT_DIR" -mindepth 1 -maxdepth 1 | wc -l | tr -d ' ')" -eq 1 ]; then
+    SUB_DIR="$(find "$EXTRACT_DIR" -mindepth 1 -maxdepth 1)"
+    if [ -d "$SUB_DIR/bin" ]; then
+        cp -R "$SUB_DIR/bin/"* "$BIN_DIR/"
+    else
+        find "$SUB_DIR" -maxdepth 1 -type f -exec cp {} "$BIN_DIR/" \;
+    fi
+else
+    find "$EXTRACT_DIR" -maxdepth 1 -type f -exec cp {} "$BIN_DIR/" \;
+fi
+
+chmod +x "$BIN_DIR/"* 2>/dev/null || true
+log_info "installed ${PKG_NAME} ${ASDF_INSTALL_VERSION:-}"
