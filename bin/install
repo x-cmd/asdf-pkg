@@ -24,7 +24,11 @@ mkdir -p "$BIN_DIR"
 
 IS_WIN=0
 case "$(detect_platform)" in windows-*) IS_WIN=1 ;; esac
-TARGET="${PKG_NAME}$([ "$IS_WIN" -eq 1 ] && echo '.exe')"
+if [ "$IS_WIN" -eq 1 ]; then
+    TARGET="${PKG_NAME}.exe"
+else
+    TARGET="$PKG_NAME"
+fi
 
 EXTRACT_DIR="$(mktemp -d)"
 trap 'rm -rf "$EXTRACT_DIR"' EXIT
