@@ -11,7 +11,7 @@ PLUGIN_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PKG_NAME="${X_CMD_ASDF_PKG_NAME:-$(basename "$PLUGIN_DIR")}"
 
 # 索引源：主源 = GitHub Pages；镜像 = jsDelivr（走 repo 文件，不是 gh-pages）
-PRIMARY_INDEX_BASE="${X_CMD_ASDF_INDEX_BASE:-https://x-cmd.github.io/asdf-pkg}"
+PRIMARY_INDEX_BASE="${X_CMD_ASDF_INDEX_BASE:-https://x-cmd.github.io/asdf-pkg/meta}"
 MIRROR_INDEX_BASE="${X_CMD_ASDF_MIRROR_BASE:-https://cdn.jsdelivr.net/gh/x-cmd/asdf-pkg@main/meta}"
 
 # 日志走 stderr —— asdf 对 list-all 的 stdout 敏感
@@ -105,18 +105,20 @@ parse_artifact_field() {
     ' "$json_file"
 }
 
-# 版本列表（索引里的 "versions" 数组独占一行）
+# 版本列表 —— "versions" 数组可以单行，也可以跨行（取到 "]" 为止）
 parse_versions() {
     awk '
-        /"versions"[[:space:]]*:/ {
+        /"versions"[[:space:]]*:/ { started = 1; first = 1 }
+        started {
             line = $0
-            sub(/^.*\[/, "", line)
-            sub(/\].*$/, "", line)
+            if (first) { sub(/^.*\[/, "", line); first = 0 }
+            done = (index(line, "]") > 0)
+            if (done) sub(/\].*$/, "", line)
             gsub(/[" ]/, "", line)
             gsub(/,/, " ", line)
             n = split(line, a, " ")
             for (i = 1; i <= n; i++) if (a[i] != "") print a[i]
-            exit
+            if (done) exit
         }
     ' "$1"
 }
