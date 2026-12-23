@@ -11,7 +11,7 @@ releases:
   build: '0'
   assets:
     darwin.arm64.0:
-      url: https://github.com/ljh-sh/token-actuary/releases/download/v0.1.2/token-actuary-darwin-arm64.tar.xx
+      url: https://github.com/ljh-sh/token-actuary/releases/download/v0.1.2/token-actuary-darwin-arm64.tar.xz
       sha256: 9ef7ed5afdd36e03a36c30dd55b31ad55df3306be6632318e170fb74d19834b1
     darwin.x64.0:
       url: https://github.com/ljh-sh/token-actuary/releases/download/v0.1.2/token-actuary-darwin-x64.tar.xz
