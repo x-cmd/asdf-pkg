@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# 把仓里的工具注册成 asdf 插件 —— **只 clone 一次**。
+#
+# asdf 的插件目录是一仓一目录（~/.asdf/plugins/<插件名>）。
+# 想让一个仓里的多个工具都能 `asdf install <工具> <版本>`，
+# 就给每个工具在插件目录里放一个**符号链接**，指向同一个仓。
+#
+#   asdf plugin add x-cmd https://github.com/x-cmd/asdf-pkg   # clone 一次
+#   ~/.asdf/plugins/x-cmd/bin/plugin-link                      # 注册全部工具
+#   asdf install spinip 0.3.0
+#
+# 用法：plugin-link [工具...]        不给参数 = 全部
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=_common.sh
+source "${SCRIPT_DIR}/_common.sh"
+
+PLUGINS_DIR="${ASDF_PLUGINS_DIR:-$HOME/.asdf/plugins}"
+mkdir -p "$PLUGINS_DIR"
+
+targets=("$@")
+if [ ${#targets[@]} -eq 0 ]; then
+    targets=($(list_tools))
+fi
+
+linked=0
+for tool in "${targets[@]}"; do
+    if ! has_local_index "$tool"; then
+        log_err "no such tool in this repo: ${tool}"
+    fi
+    target="${PLUGINS_DIR}/${tool}"
+    if [ -e "$target" ] && [ ! -L "$target" ]; then
+        log_info "skip ${tool}: ${target} exists and is not a symlink"
+        continue
+    fi
+    ln -sfn "$SHARED_DIR" "$target"
+    printf "linked %s -> %s\n" "$tool" "$SHARED_DIR"
+    linked=$((linked + 1))
+done
+
+echo
+echo "可安装的工具："
+for tool in $(list_tools); do
+    printf "  asdf install %s <版本>\n" "$tool"
+done
+[ "$linked" -gt 0 ] || echo "（没有新建链接）"

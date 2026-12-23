@@ -1,10 +1,21 @@
 #!/usr/bin/env bash
-# asdf 协议：列出所有可用版本（stdout，空格或换行分隔均可）。
+# asdf 协议：列出可用版本。
+#
+# 单工具模式 → 打印该工具的版本（asdf 认的格式）
+# 集合模式   → 打印「工具<TAB>版本」，因为这个插件名不是任何工具
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=_common.sh
 source "${SCRIPT_DIR}/_common.sh"
+
+if is_collection; then
+    for tool in $(list_tools); do
+        vers="$(parse_versions "${SHARED_DIR}/meta/${tool}.json" | tr '\n' ' ')"
+        printf "%s\t%s\n" "$tool" "${vers% }"
+    done
+    exit 0
+fi
 
 TMP_JSON="$(mktemp)"
 trap 'rm -f "$TMP_JSON"' EXIT

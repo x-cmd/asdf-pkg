@@ -38,6 +38,8 @@ TREE_TO_PLATFORM = {
     "linux.x64": "linux-amd64",
     "win.x64": "windows-amd64",
     "windows.x64": "windows-amd64",
+    "win.arm64": "windows-arm64",
+    "windows.arm64": "windows-arm64",
 }
 
 

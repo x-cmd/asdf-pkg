@@ -4,11 +4,18 @@
 # 零外部依赖：只用到 bash 3.2 自带的 sed/awk/grep/curl，不依赖 jq。
 # 索引是 JSON，但格式由本仓的 tools/gen_meta.py 生成（逐行一个键），
 # 所以 awk 能可靠地取字段，不用解析嵌套。
+#
+# 两种模式：
+#   单工具模式 —— 插件目录名就是工具名，meta/<工具>.json 存在
+#   集合模式   —— 插件目录名不是任何工具（如 x-cmd），此时本仓是「工具集」
 set -euo pipefail
 
 # 插件目录 = 插件仓的根；asdf plugin add <name> <url> 会克隆到 ~/.asdf/plugins/<name>
 PLUGIN_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PKG_NAME="${X_CMD_ASDF_PKG_NAME:-$(basename "$PLUGIN_DIR")}"
+
+# 集合的共享目录：符号链接指向它时，物理路径才是真正的仓
+SHARED_DIR="$(cd "${PLUGIN_DIR}" && pwd -P)"
 
 # 索引源：主源 = GitHub Pages；镜像 = jsDelivr（走 repo 文件，不是 gh-pages）
 PRIMARY_INDEX_BASE="${X_CMD_ASDF_INDEX_BASE:-https://x-cmd.github.io/asdf-pkg/meta}"
@@ -121,4 +128,22 @@ parse_versions() {
             if (done) exit
         }
     ' "$1"
+}
+
+# 本地索引里有没有这个工具（判定单工具 / 集合模式，零网络）
+has_local_index() {
+    [ -f "${SHARED_DIR}/meta/$1.json" ]
+}
+
+# 当前是不是集合模式（插件目录名不是任何工具）
+is_collection() {
+    ! has_local_index "$PKG_NAME"
+}
+
+# 仓里所有工具的名字（按 meta/*.json）
+list_tools() {
+    for f in "${SHARED_DIR}"/meta/*.json; do
+        [ -e "$f" ] || continue
+        basename "$f" .json
+    done
 }

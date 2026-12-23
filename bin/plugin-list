@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# 列出这个仓里能装的工具（每个工具一行）。
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=_common.sh
+source "${SCRIPT_DIR}/_common.sh"
+
+for tool in $(list_tools); do
+    printf "%s\n" "$tool"
+done
