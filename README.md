@@ -16,13 +16,6 @@ curl -fsSL https://raw.githubusercontent.com/x-cmd/asdf-pkg/main/tools/asdf-setu
 它做两件事：把仓 clone 到 `~/.asdf/plugins/x-cmd`（**只 clone 一次**），
 再给仓里每个工具在 `~/.asdf/plugins/` 里放一个符号链接。
 
-### 或者手动两步
-
-```sh
-asdf plugin add x-cmd https://github.com/x-cmd/asdf-pkg   # clone 一次
-~/.asdf/plugins/x-cmd/bin/plugin-link                     # 注册全部工具
-```
-
 ### 然后随便装
 
 ```sh
@@ -33,6 +26,20 @@ asdf install zhhz 0.8.4
 asdf global spinip 0.3.0
 asdf global token-actuary 0.1.2
 ```
+
+### 或者手动两步
+
+```sh
+asdf plugin add x-cmd https://github.com/x-cmd/asdf-pkg   # clone 一次
+~/.asdf/plugins/x-cmd/bin/plugin-link                     # 注册全部工具
+```
+
+**为什么不能是 `asdf plugin add` 一条命令？**
+asdf 的插件是**一个目录**（`~/.asdf/plugins/<名字>`），不是一个仓。
+一个仓里的多个工具要都能 `asdf install`，就得给每个工具一个指向同一仓的链接；
+而 `asdf plugin add` 只 clone、**不跑插件脚本**，asdf 也没有「add 之后」的钩子
+⇒ 注册这一步只能由 `plugin-link`（或上面那条一键脚本）来做。
+
 
 ## 为什么是「加一次」
 
