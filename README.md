@@ -7,14 +7,12 @@
 
 ## 装
 
-### 一条命令
+### 两步
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/x-cmd/asdf-pkg/main/tools/asdf-setup.sh | sh
+asdf plugin add x-cmd https://github.com/x-cmd/asdf-pkg   # clone 一次
+~/.asdf/plugins/x-cmd/bin/plugin-link                     # 注册全部工具
 ```
-
-它做两件事：把仓 clone 到 `~/.asdf/plugins/x-cmd`（**只 clone 一次**），
-再给仓里每个工具在 `~/.asdf/plugins/` 里放一个符号链接。
 
 ### 然后随便装
 
@@ -27,18 +25,14 @@ asdf global spinip 0.3.0
 asdf global token-actuary 0.1.2
 ```
 
-### 或者手动两步
-
-```sh
-asdf plugin add x-cmd https://github.com/x-cmd/asdf-pkg   # clone 一次
-~/.asdf/plugins/x-cmd/bin/plugin-link                     # 注册全部工具
-```
-
-**为什么不能是 `asdf plugin add` 一条命令？**
+**为什么要有第二条命令？**
 asdf 的插件是**一个目录**（`~/.asdf/plugins/<名字>`），不是一个仓。
 一个仓里的多个工具要都能 `asdf install`，就得给每个工具一个指向同一仓的链接；
 而 `asdf plugin add` 只 clone、**不跑插件脚本**，asdf 也没有「add 之后」的钩子
-⇒ 注册这一步只能由 `plugin-link`（或上面那条一键脚本）来做。
+⇒ 注册这一步只能由 `plugin-link` 来做。
+
+`plugin-link` 是幂等的：重跑不会坏；只想注册某一个工具就给它名字
+（`plugin-link spinip`）。
 
 
 ## 为什么是「加一次」
@@ -111,13 +105,20 @@ https://x-cmd.github.io/asdf-pkg/meta/spinip.json
 平台标识：`linux-amd64` / `linux-arm64` / `darwin-amd64` / `darwin-arm64` /
 `windows-amd64` / `windows-arm64`。
 
+## 索引从哪来
+
+插件目录里**自带索引**（`meta/<工具>.json` 就在仓里）⇒ `asdf list all` 与
+`asdf install` 都直接读本地，**不联网**（国内也不卡）。
+
+想要线上最新版：`git -C ~/.asdf/plugins/x-cmd pull`（或 `X_CMD_ASDF_INDEX_REMOTE=1` 强制走网络）。
+
 ## 国内加速
 
 ```sh
 export X_CMD_ASDF_MIRROR=cn
 ```
 
-索引会先走 jsDelivr 镜像（走仓文件，不是 Pages），失败再回主源。
+需要联网取索引时，镜像优先（jsDelivr 走仓文件，不是 Pages），失败再回主源。
 
 ## 环境变量
 
@@ -125,6 +126,7 @@ export X_CMD_ASDF_MIRROR=cn
 |---|---|
 | `X_CMD_ASDF_INDEX_URL` | 索引基址（整地址覆盖）|
 | `X_CMD_ASDF_INDEX_BASE` | 索引基址（默认 GitHub Pages）|
+| `X_CMD_ASDF_INDEX_REMOTE=1` | 强制走网络取索引（默认用本地那份）|
 | `X_CMD_ASDF_MIRROR=cn` | 镜像优先 |
 | `X_CMD_ASDF_PKG_NAME` | 覆盖工具名（默认取插件目录名）|
 | `ASDF_PLUGINS_DIR` | asdf 插件目录（默认 `~/.asdf/plugins`）|
@@ -170,7 +172,6 @@ manifest/       清单（人写的源，渲染器生成）
 meta/           索引（生成的，GitHub Pages 发布的就是它）
 tools/
   gen_meta.py     清单 → 索引
-  asdf-setup.sh   一键：clone 一次 + 注册全部工具
 ```
 
 ## 其他生态

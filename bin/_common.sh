@@ -43,10 +43,19 @@ detect_platform() {
     printf "%s-%s" "$os" "$arch"
 }
 
-# 取索引：X_CMD_ASDF_INDEX_URL 覆盖 > X_CMD_ASDF_MIRROR=cn 走镜像优先 > 默认主源优先
+# 取索引：
+#   1) 插件目录里就有 meta/<工具>.json ⇒ 直接用（离线可用，国内不卡）
+#   2) 否则走网络：X_CMD_ASDF_INDEX_URL 覆盖 > X_CMD_ASDF_MIRROR=cn 镜像优先 > 主源优先
+#      （X_CMD_ASDF_INDEX_REMOTE=1 强制走网络拿最新的）
 fetch_metadata() {
     local out_file="$1" url
     local urls=()
+
+    if [ "${X_CMD_ASDF_INDEX_REMOTE:-0}" != "1" ] && [ -f "${SHARED_DIR}/meta/${PKG_NAME}.json" ]; then
+        cp "${SHARED_DIR}/meta/${PKG_NAME}.json" "$out_file"
+        log_info "use local index: meta/${PKG_NAME}.json"
+        return 0
+    fi
     if [ -n "${X_CMD_ASDF_INDEX_URL:-}" ]; then
         urls+=("${X_CMD_ASDF_INDEX_URL%/}/${PKG_NAME}.json")
     elif [ "${X_CMD_ASDF_MIRROR:-}" = "cn" ]; then
