@@ -42,7 +42,7 @@ ARCHIVE_FILE="${DOWNLOAD_PATH}/${ARCHIVE_NAME}"
 DOWNLOADED=0
 for url in "${DOWNLOAD_URLS[@]}"; do
     log_info "download $url"
-    if curl -fL --progress-bar --connect-timeout 10 --retry 2 "$url" -o "$ARCHIVE_FILE"; then
+    if curl -fL --progress-bar --connect-timeout 15 --retry 5 --retry-delay 2 --retry-all-errors "$url" -o "$ARCHIVE_FILE"; then
         DOWNLOADED=1
         break
     fi

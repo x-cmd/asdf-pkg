@@ -1,5 +1,11 @@
 #!/usr/bin/env bash
 # asdf 协议：把下载好的产物装进 $ASDF_INSTALL_PATH。
+#
+# 上游归档的布局有三种，都得认：
+#   bin/<name>              常规
+#   <dir>/<name> + LICENSE   顶层一个目录（spinip）
+#   <name>                  顶层单个文件（token-actuary）
+# 装出来的命令名一律是**包名**（token-actuary-windows-x64 → token-actuary.exe）。
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -16,6 +22,10 @@ ARCHIVE_FILE="${DOWNLOAD_PATH}/${ARCHIVE_NAME}"
 BIN_DIR="${INSTALL_PATH}/bin"
 mkdir -p "$BIN_DIR"
 
+IS_WIN=0
+case "$(detect_platform)" in windows-*) IS_WIN=1 ;; esac
+TARGET="${PKG_NAME}$([ "$IS_WIN" -eq 1 ] && echo '.exe')"
+
 EXTRACT_DIR="$(mktemp -d)"
 trap 'rm -rf "$EXTRACT_DIR"' EXIT
 
@@ -29,24 +39,32 @@ case "$ARCHIVE_NAME" in
         unzip -q "$ARCHIVE_FILE" -d "$EXTRACT_DIR" ;;
     *)
         # 裸二进制：直接改名装上
-        cp "$ARCHIVE_FILE" "${BIN_DIR}/${PKG_NAME}"
-        chmod +x "${BIN_DIR}/${PKG_NAME}"
+        cp "$ARCHIVE_FILE" "${BIN_DIR}/${TARGET}"
+        chmod +x "${BIN_DIR}/${TARGET}"
+        log_info "installed ${TARGET}"
         exit 0 ;;
 esac
 
-# 布局适配：a) 根下有 bin/  b) 只有一层顶层目录  c) 扁平
+# 挑出那个要装的二进制
+PICK=""
 if [ -d "$EXTRACT_DIR/bin" ]; then
-    cp -R "$EXTRACT_DIR/bin/"* "$BIN_DIR/"
-elif [ "$(find "$EXTRACT_DIR" -mindepth 1 -maxdepth 1 | wc -l | tr -d ' ')" -eq 1 ]; then
-    SUB_DIR="$(find "$EXTRACT_DIR" -mindepth 1 -maxdepth 1)"
-    if [ -d "$SUB_DIR/bin" ]; then
-        cp -R "$SUB_DIR/bin/"* "$BIN_DIR/"
-    else
-        find "$SUB_DIR" -maxdepth 1 -type f -exec cp {} "$BIN_DIR/" \;
-    fi
-else
-    find "$EXTRACT_DIR" -maxdepth 1 -type f -exec cp {} "$BIN_DIR/" \;
+    for cand in "$EXTRACT_DIR/bin/${PKG_NAME}" "$EXTRACT_DIR/bin/${PKG_NAME}.exe"; do
+        [ -f "$cand" ] && { PICK="$cand"; break; }
+    done
 fi
+if [ -z "$PICK" ]; then
+    # 同名的（可能在子目录里）
+    PICK="$(find "$EXTRACT_DIR" -type f \( -name "$PKG_NAME" -o -name "$PKG_NAME.exe" \) 2>/dev/null | head -1)"
+fi
+if [ -z "$PICK" ]; then
+    # 唯一的可执行文件
+    PICK="$(find "$EXTRACT_DIR" -type f -perm -u+x 2>/dev/null | head -20 | tail -1)"
+    if [ "$(find "$EXTRACT_DIR" -type f -perm -u+x 2>/dev/null | wc -l | tr -d ' ')" -gt 1 ]; then
+        PICK="$(find "$EXTRACT_DIR" -type f -perm -u+x -exec ls -S {} + 2>/dev/null | head -1)"
+    fi
+fi
+[ -n "$PICK" ] || log_err "no executable found in ${ARCHIVE_NAME}"
 
-chmod +x "$BIN_DIR/"* 2>/dev/null || true
-log_info "installed ${PKG_NAME} ${ASDF_INSTALL_VERSION:-}"
+cp "$PICK" "${BIN_DIR}/${TARGET}"
+chmod +x "${BIN_DIR}/${TARGET}"
+log_info "installed ${TARGET} ${ASDF_INSTALL_VERSION:-}"
