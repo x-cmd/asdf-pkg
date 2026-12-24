@@ -30,6 +30,9 @@ try:
 except ImportError:
     sys.exit("需要 PyYAML：pip3 install pyyaml")
 
+# 同一平台的变体（gnu / musl / any）—— asdf 取 gnu（常规）
+VARIANT_PRIORITY = {"any": 0, "gnu": 1, "musl": 2}
+
 # x-cmd tree 标识 → asdf 平台标识
 TREE_TO_PLATFORM = {
     "darwin.arm64": "darwin-arm64",
@@ -51,6 +54,15 @@ def platform_of(tree):
     return TREE_TO_PLATFORM[key]
 
 
+def variant_of(tree):
+    """tree 的第三段是变体（gnu / musl / any）；旧的「.0」当 any。"""
+    parts = tree.split(".")
+    if len(parts) < 3:
+        return "any"
+    v = parts[2]
+    return "any" if v in ("0", "") else v
+
+
 def render(pkg):
     """产出逐行一个键的 JSON 文本（awk 友好）。"""
     versions = [r["version"] for r in pkg["releases"]]
@@ -66,10 +78,15 @@ def render(pkg):
     out.append('  "artifacts": {')
     for i, rel in enumerate(pkg["releases"]):
         out.append(f'    {json.dumps(rel["version"])}: {{')
+        # 同一平台可能有多个变体（gnu / musl）⇒ 按优先级挑一个
         plats = {}
         for tree, asset in rel.get("assets", {}).items():
-            plats.setdefault(platform_of(tree), asset)
-        for j, (plat, asset) in enumerate(sorted(plats.items())):
+            plat = platform_of(tree)
+            pri = VARIANT_PRIORITY.get(variant_of(tree), 0)
+            cur = plats.get(plat)
+            if cur is None or pri > cur[0]:
+                plats[plat] = (pri, asset)
+        for j, (plat, (_, asset)) in enumerate(sorted(plats.items())):
             out.append(f'      {json.dumps(plat)}: {{')
             fields = [f'        "url": {json.dumps(asset["url"])}']
             if asset.get("mirror_url"):
