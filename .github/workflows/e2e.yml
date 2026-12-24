@@ -22,8 +22,10 @@ jobs:
 
       - name: 装 asdf
         run: |
-          git clone --depth=1 https://github.com/asdf-vm/asdf.git "$HOME/.asdf"
-          echo ". $HOME/.asdf/asdf.sh" >> "$GITHUB_PATH"
+          mkdir -p "$HOME/.asdf/bin"
+          curl -fsSL https://github.com/asdf-vm/asdf/releases/download/v0.20.2/asdf-v0.20.2-linux-amd64.tar.gz \
+            | tar xz -C "$HOME/.asdf" --strip-components=1
+          echo "$HOME/.asdf/bin" >> "$GITHUB_PATH"
 
       - name: 装包并跑
         run: |
@@ -46,6 +48,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: 注册 qemu（runner 默认不带 arm64 的 binfmt）
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-user-static
+          sudo docker run --privileged --rm tonistiigi/binfmt --install arm64
+
       - name: arm64 容器里装 + 跑 + 断言
         run: |
           set -e
@@ -54,8 +62,10 @@ jobs:
             public.ecr.aws/docker/library/debian:12 bash -e -c '
               apt-get update -qq
               apt-get install -y -qq curl ca-certificates git bash
-              git clone --depth=1 https://github.com/asdf-vm/asdf.git /root/.asdf
-              . /root/.asdf/asdf.sh
+              mkdir -p /root/.asdf/bin
+              curl -fsSL https://github.com/asdf-vm/asdf/releases/download/v0.20.2/asdf-v0.20.2-linux-arm64.tar.gz \
+                | tar xz -C /root/.asdf --strip-components=1
+              export PATH="/root/.asdf/bin:$PATH"
               asdf plugin add x-cmd https://github.com/x-cmd/asdf-pkg
               /root/.asdf/plugins/x-cmd/bin/plugin-link
               asdf install spinip latest
