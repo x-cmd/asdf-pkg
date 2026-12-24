@@ -3,6 +3,9 @@
 #
 # 单工具模式 → 打印该工具的版本（asdf 认的格式）
 # 集合模式   → 打印「工具<TAB>版本」，因为这个插件名不是任何工具
+#
+# 注意：不要在这里输出 "latest" —— asdf 0.20 的 latest 走 bin/latest，
+# 混在版本列表里会让它把整段输出当一个字符串传给 awk（报 "newline in string"）。
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -25,11 +28,5 @@ fetch_metadata "$TMP_JSON"
 VERSIONS="$(parse_versions "$TMP_JSON")"
 [ -n "$VERSIONS" ] || log_err "no versions found for '${PKG_NAME}'"
 
-# 末尾补 "latest" ⇒ 可以 `asdf install <工具> latest`（不用记版本号）
-case "\n$VERSIONS\n" in
-    *"\nlatest\n"*) ;;
-    *) VERSIONS="${VERSIONS}
-latest" ;;
-esac
 
 printf "%s\n" "$VERSIONS"

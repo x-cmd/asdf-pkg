@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# asdf 协议：输出最新版本（asdf install <工具> latest / asdf latest <工具> 用它）。
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=_common.sh
+source "${SCRIPT_DIR}/_common.sh"
+
+TMP_JSON="$(mktemp)"
+trap 'rm -f "$TMP_JSON"' EXIT
+
+fetch_metadata "$TMP_JSON"
+
+LATEST="$(index_versions "$TMP_JSON" | sort -V | tail -1)"
+[ -n "$LATEST" ] || log_err "no versions found for '${PKG_NAME}'"
+printf "%s\n" "$LATEST"
