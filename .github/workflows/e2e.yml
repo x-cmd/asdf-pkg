@@ -24,8 +24,16 @@ jobs:
       - name: 装 asdf + 装包 + 跑 + 断言
         run: |
           set -e
-          # 官方 install 脚本（它知道 release tarball 的结构，省得自己猜）
-          bash -c "$(curl -fsSL https://raw.githubusercontent.com/asdf-vm/asdf/master/install.sh)" -- --version 0.20.2
+          # asdf 0.16+ 没有 install.sh（Go 版）⇒ 直接下 release 二进制
+          # tarball 里的文件名不固定 ⇒ 找「可执行文件」而不是找名字
+          mkdir -p "$HOME/.asdf"
+          curl -fsSL --retry 3 -o /tmp/asdf.tgz \
+            https://github.com/asdf-vm/asdf/releases/download/v0.20.2/asdf-v0.20.2-linux-amd64.tar.gz
+          tar xzf /tmp/asdf.tgz -C "$HOME/.asdf"
+          bin="$(find "$HOME/.asdf" -maxdepth 4 -type f -perm -u+x | head -1)"
+          [ -n "$bin" ] || { echo "tarball 里没有可执行文件："; find "$HOME/.asdf" -maxdepth 3 | head -20; exit 1; }
+          chmod +x "$bin"
+          mkdir -p "$HOME/.asdf/bin" && cp "$bin" "$HOME/.asdf/bin/asdf"
           export PATH="$HOME/.asdf/bin:$HOME/.asdf/shims:$PATH"
           asdf --version
           asdf plugin add x-cmd https://github.com/x-cmd/asdf-pkg
@@ -57,7 +65,12 @@ jobs:
             public.ecr.aws/docker/library/debian:12 bash -e -c '
               apt-get update -qq
               apt-get install -y -qq curl ca-certificates git bash
-              bash -c "$(curl -fsSL https://raw.githubusercontent.com/asdf-vm/asdf/master/install.sh)" -- --version 0.20.2
+              mkdir -p /root/.asdf
+              curl -fsSL --retry 3 -o /tmp/asdf.tgz https://github.com/asdf-vm/asdf/releases/download/v0.20.2/asdf-v0.20.2-linux-arm64.tar.gz
+              tar xzf /tmp/asdf.tgz -C /root/.asdf
+              bin="$(find /root/.asdf -maxdepth 4 -type f -perm -u+x | head -1)"
+              [ -n "$bin" ] || { echo "tarball 里没有可执行文件"; exit 1; }
+              chmod +x "$bin"; mkdir -p /root/.asdf/bin; cp "$bin" /root/.asdf/bin/asdf
               export PATH="/root/.asdf/bin:/root/.asdf/shims:$PATH"
               asdf --version
               asdf plugin add x-cmd https://github.com/x-cmd/asdf-pkg
@@ -105,6 +118,9 @@ jobs:
       - name: 装 asdf + 装包 + 跑 + 断言
         run: |
           set -e
+          # runner 上没预装 scoop ⇒ 先装它
+          curl -fsSL https://get.scoop.sh -o install.ps1
+          pwsh -Command "& ./install.ps1 -RunAsAdministrator"
           export PATH="$HOME/scoop/shims:$PATH"
           scoop install asdf
           export PATH="$HOME/scoop/shims:$PATH"
