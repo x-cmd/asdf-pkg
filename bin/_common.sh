@@ -18,7 +18,7 @@ PKG_NAME="${X_CMD_ASDF_PKG_NAME:-$(basename "$PLUGIN_DIR")}"
 SHARED_DIR="$(cd "${PLUGIN_DIR}" && pwd -P)"
 
 # 索引源：主源 = GitHub Pages；镜像 = jsDelivr（走 repo 文件，不是 gh-pages）
-PRIMARY_INDEX_BASE="${X_CMD_ASDF_INDEX_BASE:-https://x-cmd.github.io/asdf-pkg/meta}"
+PRIMARY_INDEX_BASE="${X_CMD_ASDF_INDEX_BASE:-https://x-cmd.com/asdf/meta}"
 MIRROR_INDEX_BASE="${X_CMD_ASDF_MIRROR_BASE:-https://cdn.jsdelivr.net/gh/x-cmd/asdf-pkg@main/meta}"
 
 # 日志走 stderr —— asdf 对 list-all 的 stdout 敏感
