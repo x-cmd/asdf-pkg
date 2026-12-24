@@ -17,8 +17,9 @@ asdf plugin add x-cmd https://github.com/x-cmd/asdf-pkg   # clone 一次
 ### 然后随便装
 
 ```sh
-asdf install spinip 0.3.0
-asdf install token-actuary 0.1.2
+asdf install spinip latest            # 不记版本号：装索引里最大的那个
+asdf install spinip 0.3.0             # 指定版本
+asdf install token-actuary latest
 asdf install zhhz 0.8.4
 
 asdf global spinip 0.3.0
@@ -33,6 +34,11 @@ asdf 的插件是**一个目录**（`~/.asdf/plugins/<名字>`），不是一个
 
 `plugin-link` 是幂等的：重跑不会坏；只想注册某一个工具就给它名字
 （`plugin-link spinip`）。
+
+**关于 `latest`**：asdf 的 `install` 不带版本时只查 `.tool-versions` 与环境变量，
+不会替你挑最新的 —— 所以本插件的 `list-all` 在版本列表末尾多给一个 `latest`，
+`asdf install <工具> latest` 就是「装当前最新」，不用记版本号。
+多个版本可以并存（asdf 按目录存版本，`asdf list all <工具>` 看得见）。
 
 
 ## 为什么是「加一次」

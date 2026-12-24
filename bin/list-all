@@ -25,4 +25,11 @@ fetch_metadata "$TMP_JSON"
 VERSIONS="$(parse_versions "$TMP_JSON")"
 [ -n "$VERSIONS" ] || log_err "no versions found for '${PKG_NAME}'"
 
+# 末尾补 "latest" ⇒ 可以 `asdf install <工具> latest`（不用记版本号）
+case "\n$VERSIONS\n" in
+    *"\nlatest\n"*) ;;
+    *) VERSIONS="${VERSIONS}
+latest" ;;
+esac
+
 printf "%s\n" "$VERSIONS"

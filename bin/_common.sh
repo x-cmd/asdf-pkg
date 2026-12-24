@@ -139,6 +139,24 @@ parse_versions() {
     ' "$1"
 }
 
+# 索引里的版本列表（去掉 "latest" 这个特殊值）
+index_versions() {
+    parse_versions "$1" | grep -v '^latest$'
+}
+
+# "latest" → 索引里最大的那个版本；其余原样返回
+resolve_version() {
+    local want="$1" json_file="$2"
+    if [ "$want" != "latest" ]; then
+        printf '%s\n' "$want"
+        return 0
+    fi
+    local v
+    v="$(index_versions "$json_file" | sort -V | tail -1)"
+    [ -n "$v" ] || log_err "index has no version to resolve 'latest'"
+    printf '%s\n' "$v"
+}
+
 # 本地索引里有没有这个工具（判定单工具 / 集合模式，零网络）
 has_local_index() {
     [ -f "${SHARED_DIR}/meta/$1.json" ]

@@ -20,6 +20,9 @@ trap 'rm -f "$TMP_JSON"' EXIT
 
 fetch_metadata "$TMP_JSON"
 
+# "latest" → 实际版本
+VERSION="$(resolve_version "$VERSION" "$TMP_JSON")"
+
 PRIMARY_URL="$(parse_artifact_field "$TMP_JSON" "$VERSION" "$PLATFORM" "url")"
 MIRROR_URL="$(parse_artifact_field "$TMP_JSON" "$VERSION" "$PLATFORM" "mirror_url")"
 SHA256="$(parse_artifact_field "$TMP_JSON" "$VERSION" "$PLATFORM" "sha256")"
