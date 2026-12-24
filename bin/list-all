@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # asdf 协议：列出可用版本。
 #
-# 单工具模式 → 打印该工具的版本（asdf 认的格式）
-# 集合模式   → 打印「工具<TAB>版本」，因为这个插件名不是任何工具
+# 单工具模式 → 该工具的版本
+# 集合模式   → 仓里所有工具的版本（插件名不是任何工具时）
 #
-# 注意：不要在这里输出 "latest" —— asdf 0.20 的 latest 走 bin/latest，
-# 混在版本列表里会让它把整段输出当一个字符串传给 awk（报 "newline in string"）。
+# **输出必须是单行、空格分隔**：asdf 0.20 会把整个输出当一个字符串塞给 awk，
+# 多行会直接报 "awk: newline in string"。
+#
+# "latest" 不要出现在这里 —— asdf 0.20 的 latest 走 bin/latest。
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -13,10 +15,11 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/_common.sh"
 
 if is_collection; then
+    all=""
     for tool in $(list_tools); do
-        vers="$(parse_versions "${SHARED_DIR}/meta/${tool}.json" | tr '\n' ' ')"
-        printf "%s\t%s\n" "$tool" "${vers% }"
+        all="${all}$(index_versions "${SHARED_DIR}/meta/${tool}.json" | tr '\n' ' ')"
     done
+    printf "%s\n" "$(printf '%s\n' $all | sort -u -V | tr '\n' ' ')"
     exit 0
 fi
 
@@ -25,8 +28,7 @@ trap 'rm -f "$TMP_JSON"' EXIT
 
 fetch_metadata "$TMP_JSON"
 
-VERSIONS="$(parse_versions "$TMP_JSON")"
+VERSIONS="$(index_versions "$TMP_JSON" | sort -u -V | tr '\n' ' ')"
 [ -n "$VERSIONS" ] || log_err "no versions found for '${PKG_NAME}'"
-
 
 printf "%s\n" "$VERSIONS"
