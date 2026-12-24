@@ -1,0 +1,121 @@
+# 端到端测试：**用 asdf 真装、真跑、断言输出**。
+#
+# 平台：linux-amd64 / linux-arm64 / macos / windows
+#
+# 装法就是用户手册里的两步：
+#   asdf plugin add x-cmd https://github.com/x-cmd/asdf-pkg
+#   ~/.asdf/plugins/x-cmd/bin/plugin-link
+name: e2e
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux-amd64:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 装 asdf
+        run: |
+          git clone --depth=1 https://github.com/asdf-vm/asdf.git "$HOME/.asdf"
+          echo ". $HOME/.asdf/asdf.sh" >> "$GITHUB_PATH"
+
+      - name: 装包并跑
+        run: |
+          set -e
+          asdf plugin add x-cmd https://github.com/x-cmd/asdf-pkg
+          "$HOME/.asdf/plugins/x-cmd/bin/plugin-link"
+          asdf install spinip latest
+          asdf install token-actuary latest
+          asdf install zhhz latest
+          export PATH="$HOME/.asdf/shims:$PATH"
+          sh tools/assert-version.sh spinip 0.4.1
+          sh tools/assert-version.sh token-actuary 0.1.2
+          sh tools/assert-version.sh zhhz 0.8.4
+          printf '简体中文\n' | zhhz --from cn-s --to cn-tw > /tmp/out.txt
+          grep -q '簡體中文' /tmp/out.txt || { echo "FAIL: 转换结果不对：$(cat /tmp/out.txt)"; exit 1; }
+          echo "OK: zhhz 转换 简体中文 → $(cat /tmp/out.txt)"
+
+  linux-arm64:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: arm64 容器里装 + 跑 + 断言
+        run: |
+          set -e
+          docker run --rm --platform linux/arm64 \
+            -v "$PWD:/repo" -w /repo \
+            public.ecr.aws/docker/library/debian:12 bash -e -c '
+              apt-get update -qq
+              apt-get install -y -qq curl ca-certificates git bash
+              git clone --depth=1 https://github.com/asdf-vm/asdf.git /root/.asdf
+              . /root/.asdf/asdf.sh
+              asdf plugin add x-cmd https://github.com/x-cmd/asdf-pkg
+              /root/.asdf/plugins/x-cmd/bin/plugin-link
+              asdf install spinip latest
+              asdf install token-actuary latest
+              asdf install zhhz latest
+              export PATH="/root/.asdf/shims:$PATH"
+              sh tools/assert-version.sh spinip 0.4.1
+              sh tools/assert-version.sh token-actuary 0.1.2
+              sh tools/assert-version.sh zhhz 0.8.4
+              echo "OK: arm64 也跑通了"
+            '
+
+  macos:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 装 asdf
+        run: |
+          brew install asdf
+          echo "$(brew --prefix asdf)/libexec/bin" >> "$GITHUB_PATH"
+
+      - name: 装包并跑
+        run: |
+          set -e
+          asdf plugin add x-cmd https://github.com/x-cmd/asdf-pkg
+          "$HOME/.asdf/plugins/x-cmd/bin/plugin-link"
+          asdf install spinip latest
+          asdf install token-actuary latest
+          asdf install zhhz latest
+          export PATH="$HOME/.asdf/shims:$PATH"
+          sh tools/assert-version.sh spinip 0.4.1
+          sh tools/assert-version.sh token-actuary 0.1.2
+          sh tools/assert-version.sh zhhz 0.8.4
+          printf '简体中文\n' | zhhz --from cn-s --to cn-tw > /tmp/out.txt
+          grep -q '簡體中文' /tmp/out.txt || { echo "FAIL: 转换结果不对：$(cat /tmp/out.txt)"; exit 1; }
+          echo "OK: macOS 也跑通了"
+
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 装 asdf
+        run: |
+          scoop install asdf
+          echo "$HOME/scoop/shims" >> "$GITHUB_PATH"
+
+      - name: 装包并跑
+        run: |
+          set -e
+          asdf plugin add x-cmd https://github.com/x-cmd/asdf-pkg
+          "$HOME/.asdf/plugins/x-cmd/bin/plugin-link"
+          asdf install spinip latest
+          asdf install token-actuary latest
+          asdf install zhhz latest
+          export PATH="$HOME/.asdf/shims:$PATH"
+          sh tools/assert-version.sh spinip 0.4.1
+          sh tools/assert-version.sh token-actuary 0.1.2
+          echo "OK: Windows 也跑通了"
