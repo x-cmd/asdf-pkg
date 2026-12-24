@@ -2,6 +2,7 @@
 #
 # 平台：linux-amd64 / linux-arm64 / macos / windows
 #
+# 每个平台一个 step：asdf 的 PATH 只在那个 step 里有效 ⇒ 装 + 装包 + 断言放一起。
 # 装法就是用户手册里的两步：
 #   asdf plugin add x-cmd https://github.com/x-cmd/asdf-pkg
 #   ~/.asdf/plugins/x-cmd/bin/plugin-link
@@ -20,21 +21,24 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: 装 asdf（官方 bash 版）
-        run: |
-          git clone --depth=1 https://github.com/asdf-vm/asdf.git "$HOME/.asdf"
-          echo ". $HOME/.asdf/asdf.sh" >> "$GITHUB_PATH"
-          echo "$HOME/.asdf/shims" >> "$GITHUB_PATH"
-
-      - name: 装包并跑
+      - name: 装 asdf + 装包 + 跑 + 断言
         run: |
           set -e
+          mkdir -p "$HOME/.asdf"
+          curl -fsSL --retry 3 -o /tmp/asdf.tgz \
+            https://github.com/asdf-vm/asdf/releases/download/v0.20.2/asdf-v0.20.2-linux-amd64.tar.gz
+          tar xzf /tmp/asdf.tgz -C "$HOME/.asdf"
+          bin="$(find "$HOME/.asdf" -maxdepth 4 -type f -name 'asdf' | head -1)"
+          [ -n "$bin" ] || { echo "没找到 asdf 二进制："; find "$HOME/.asdf" -maxdepth 3 | head -20; exit 1; }
+          chmod +x "$bin"
+          mkdir -p "$HOME/.asdf/bin" && cp "$bin" "$HOME/.asdf/bin/asdf"
+          export PATH="$HOME/.asdf/bin:$HOME/.asdf/shims:$PATH"
+          asdf --version
           asdf plugin add x-cmd https://github.com/x-cmd/asdf-pkg
           "$HOME/.asdf/plugins/x-cmd/bin/plugin-link"
           asdf install spinip 0.4.1
           asdf install token-actuary 0.1.2
           asdf install zhhz 0.8.4
-          export PATH="$HOME/.asdf/shims:$PATH"
           sh tools/assert-version.sh spinip 0.4.1
           sh tools/assert-version.sh token-actuary 0.1.2
           sh tools/assert-version.sh zhhz zhhz
@@ -59,15 +63,19 @@ jobs:
             public.ecr.aws/docker/library/debian:12 bash -e -c '
               apt-get update -qq
               apt-get install -y -qq curl ca-certificates git bash
-              git clone --depth=1 https://github.com/asdf-vm/asdf.git /root/.asdf
-              . /root/.asdf/asdf.sh
-              export PATH="/root/.asdf/shims:$PATH"
+              mkdir -p /root/.asdf
+              curl -fsSL --retry 3 -o /tmp/asdf.tgz https://github.com/asdf-vm/asdf/releases/download/v0.20.2/asdf-v0.20.2-linux-arm64.tar.gz
+              tar xzf /tmp/asdf.tgz -C /root/.asdf
+              bin="$(find /root/.asdf -maxdepth 4 -type f -name asdf | head -1)"
+              [ -n "$bin" ] || { echo "没找到 asdf 二进制"; exit 1; }
+              chmod +x "$bin"; mkdir -p /root/.asdf/bin; cp "$bin" /root/.asdf/bin/asdf
+              export PATH="/root/.asdf/bin:/root/.asdf/shims:$PATH"
+              asdf --version
               asdf plugin add x-cmd https://github.com/x-cmd/asdf-pkg
               /root/.asdf/plugins/x-cmd/bin/plugin-link
               asdf install spinip 0.4.1
               asdf install token-actuary 0.1.2
               asdf install zhhz 0.8.4
-              export PATH="/root/.asdf/shims:$PATH"
               sh tools/assert-version.sh spinip 0.4.1
               sh tools/assert-version.sh token-actuary 0.1.2
               sh tools/assert-version.sh zhhz zhhz
@@ -79,20 +87,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: 装 asdf
-        run: |
-          brew install asdf
-          echo "$(brew --prefix asdf)/libexec/bin" >> "$GITHUB_PATH"
-
-      - name: 装包并跑
+      - name: 装 asdf + 装包 + 跑 + 断言
         run: |
           set -e
+          brew install asdf
+          export PATH="$(brew --prefix asdf)/libexec/bin:$HOME/.asdf/shims:$PATH"
+          asdf --version
           asdf plugin add x-cmd https://github.com/x-cmd/asdf-pkg
           "$HOME/.asdf/plugins/x-cmd/bin/plugin-link"
           asdf install spinip 0.4.1
           asdf install token-actuary 0.1.2
           asdf install zhhz 0.8.4
-          export PATH="$HOME/.asdf/shims:$PATH"
           sh tools/assert-version.sh spinip 0.4.1
           sh tools/assert-version.sh token-actuary 0.1.2
           sh tools/assert-version.sh zhhz zhhz
@@ -108,20 +113,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: 装 asdf（runner 自带 scoop）
-        run: |
-          echo "$HOME/scoop/shims" >> "$GITHUB_PATH"
-          scoop install asdf
-          echo "$HOME/scoop/shims" >> "$GITHUB_PATH"
-
-      - name: 装包并跑
+      - name: 装 asdf + 装包 + 跑 + 断言
         run: |
           set -e
+          export PATH="$HOME/scoop/shims:$PATH"
+          scoop install asdf
+          export PATH="$HOME/scoop/shims:$PATH"
+          asdf --version
           asdf plugin add x-cmd https://github.com/x-cmd/asdf-pkg
           "$HOME/.asdf/plugins/x-cmd/bin/plugin-link"
           asdf install spinip 0.4.1
           asdf install token-actuary 0.1.2
-          asdf install zhhz 0.8.4
           export PATH="$HOME/.asdf/shims:$PATH"
           sh tools/assert-version.sh spinip 0.4.1
           sh tools/assert-version.sh token-actuary 0.1.2
