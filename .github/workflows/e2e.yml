@@ -24,14 +24,8 @@ jobs:
       - name: 装 asdf + 装包 + 跑 + 断言
         run: |
           set -e
-          mkdir -p "$HOME/.asdf"
-          curl -fsSL --retry 3 -o /tmp/asdf.tgz \
-            https://github.com/asdf-vm/asdf/releases/download/v0.20.2/asdf-v0.20.2-linux-amd64.tar.gz
-          tar xzf /tmp/asdf.tgz -C "$HOME/.asdf"
-          bin="$(find "$HOME/.asdf" -maxdepth 4 -type f -name 'asdf' | head -1)"
-          [ -n "$bin" ] || { echo "没找到 asdf 二进制："; find "$HOME/.asdf" -maxdepth 3 | head -20; exit 1; }
-          chmod +x "$bin"
-          mkdir -p "$HOME/.asdf/bin" && cp "$bin" "$HOME/.asdf/bin/asdf"
+          # 官方 install 脚本（它知道 release tarball 的结构，省得自己猜）
+          bash -c "$(curl -fsSL https://raw.githubusercontent.com/asdf-vm/asdf/master/install.sh)" -- --version 0.20.2
           export PATH="$HOME/.asdf/bin:$HOME/.asdf/shims:$PATH"
           asdf --version
           asdf plugin add x-cmd https://github.com/x-cmd/asdf-pkg
@@ -63,12 +57,7 @@ jobs:
             public.ecr.aws/docker/library/debian:12 bash -e -c '
               apt-get update -qq
               apt-get install -y -qq curl ca-certificates git bash
-              mkdir -p /root/.asdf
-              curl -fsSL --retry 3 -o /tmp/asdf.tgz https://github.com/asdf-vm/asdf/releases/download/v0.20.2/asdf-v0.20.2-linux-arm64.tar.gz
-              tar xzf /tmp/asdf.tgz -C /root/.asdf
-              bin="$(find /root/.asdf -maxdepth 4 -type f -name asdf | head -1)"
-              [ -n "$bin" ] || { echo "没找到 asdf 二进制"; exit 1; }
-              chmod +x "$bin"; mkdir -p /root/.asdf/bin; cp "$bin" /root/.asdf/bin/asdf
+              bash -c "$(curl -fsSL https://raw.githubusercontent.com/asdf-vm/asdf/master/install.sh)" -- --version 0.20.2
               export PATH="/root/.asdf/bin:/root/.asdf/shims:$PATH"
               asdf --version
               asdf plugin add x-cmd https://github.com/x-cmd/asdf-pkg
