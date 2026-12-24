@@ -23,8 +23,15 @@ jobs:
       - name: 装 asdf
         run: |
           mkdir -p "$HOME/.asdf/bin"
-          curl -fsSL https://github.com/asdf-vm/asdf/releases/download/v0.20.2/asdf-v0.20.2-linux-amd64.tar.gz \
-            | tar xz -C "$HOME/.asdf" --strip-components=1
+          curl -fsSL --retry 3 -o /tmp/asdf.tgz \
+            https://github.com/asdf-vm/asdf/releases/download/v0.20.2/asdf-v0.20.2-linux-amd64.tar.gz
+          tar xzf /tmp/asdf.tgz -C "$HOME/.asdf" --strip-components=1
+          # tarball 结构各家版本不同 ⇒ 找到二进制再摆到位
+          bin="$(find "$HOME/.asdf" -maxdepth 4 -type f -name asdf | head -1)"
+          [ -n "$bin" ] || { echo "没找到 asdf 二进制"; ls -R "$HOME/.asdf" | head -20; exit 1; }
+          chmod +x "$bin"
+          cp "$bin" "$HOME/.asdf/bin/asdf"
+          "$HOME/.asdf/bin/asdf" --version
           echo "$HOME/.asdf/bin" >> "$GITHUB_PATH"
 
       - name: 装包并跑
@@ -61,8 +68,12 @@ jobs:
               apt-get update -qq
               apt-get install -y -qq curl ca-certificates git bash
               mkdir -p /root/.asdf/bin
-              curl -fsSL https://github.com/asdf-vm/asdf/releases/download/v0.20.2/asdf-v0.20.2-linux-arm64.tar.gz \
-                | tar xz -C /root/.asdf --strip-components=1
+              curl -fsSL --retry 3 -o /tmp/asdf.tgz \
+                https://github.com/asdf-vm/asdf/releases/download/v0.20.2/asdf-v0.20.2-linux-arm64.tar.gz
+              tar xzf /tmp/asdf.tgz -C /root/.asdf --strip-components=1
+              bin="$(find /root/.asdf -maxdepth 4 -type f -name asdf | head -1)"
+              [ -n "$bin" ] || { echo "没找到 asdf 二进制"; exit 1; }
+              chmod +x "$bin"; cp "$bin" /root/.asdf/bin/asdf
               export PATH="/root/.asdf/bin:$PATH"
               asdf plugin add x-cmd https://github.com/x-cmd/asdf-pkg
               /root/.asdf/plugins/x-cmd/bin/plugin-link
@@ -110,8 +121,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: 装 asdf
+      - name: 装 scoop 与 asdf
         run: |
+          # runner 上没有 scoop ⇒ 先装它
+          curl -fsSL https://get.scoop.sh -o install.ps1
+          pwsh -Command "& ./install.ps1 -RunAsAdministrator"
+          echo "$HOME/scoop/shims" >> "$GITHUB_PATH"
           scoop install asdf
           echo "$HOME/scoop/shims" >> "$GITHUB_PATH"
 
